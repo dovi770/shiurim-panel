@@ -312,6 +312,9 @@
         sb.from("sync_runs").select("*").order("started_at", { ascending: false }).limit(30),
         sb.from("app_settings").select("*"),
       ]);
+      if (srcRes.error) {
+        alert("שגיאה בטעינת הנתונים:\n" + srcRes.error.message);
+      }
       STATE.sources = srcRes.data || [];
       STATE.logs = logRes.data || [];
       STATE.runs = runRes.data || [];
@@ -349,6 +352,8 @@
           liveBox.classList.add("hidden");
           if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         }
+      } else {
+        document.getElementById("lastSyncInfo").textContent = "עדיין לא בוצע סנכרון";
       }
     }
 
@@ -437,7 +442,6 @@
       document.getElementById("setPat").value = STATE.settings.github_pat || "";
     }
 
-    // --- ניהול מודל שלוחה ---
     function openSourceModal(src = null) {
       document.getElementById("modalTitle").textContent = src ? "עריכת שלוחה" : "הוספת שלוחה חדשה";
       document.getElementById("srcId").value = src ? src.id : "";
@@ -470,21 +474,29 @@
         enable_tts: document.getElementById("srcTts").checked,
         is_active: document.getElementById("srcActive").checked,
       };
-      if (id) await sb.from("sources").update(payload).eq("id", id);
-      else await sb.from("sources").insert(payload);
+      const res = id
+        ? await sb.from("sources").update(payload).eq("id", id)
+        : await sb.from("sources").insert(payload);
+
+      if (res.error) {
+        alert("לא נשמר! סיבת השגיאה:\n" + res.error.message);
+        return;
+      }
       closeSourceModal();
       loadAllData();
     });
 
     async function deleteSource(id) {
       if (!confirm("למחוק את השלוחה מהבוט?")) return;
-      await sb.from("sources").delete().eq("id", id);
+      const res = await sb.from("sources").delete().eq("id", id);
+      if (res.error) { alert("שגיאה במחיקה:\n" + res.error.message); return; }
       loadAllData();
     }
 
     async function deleteLogForRetry(id) {
       if (!confirm("למחוק שורה זו מהדוח כדי שהבוט יעלה את הקובץ מחדש בסנכרון הבא?")) return;
-      await sb.from("upload_logs").delete().eq("id", id);
+      const res = await sb.from("upload_logs").delete().eq("id", id);
+      if (res.error) { alert("שגיאה:\n" + res.error.message); return; }
       loadAllData();
     }
 
@@ -496,7 +508,8 @@
         { key: "github_branch", value: document.getElementById("setBranch").value.trim() || "main" },
         { key: "github_pat", value: document.getElementById("setPat").value.trim() },
       ];
-      await sb.from("app_settings").upsert(rows);
+      const res = await sb.from("app_settings").upsert(rows);
+      if (res.error) { alert("שגיאה בשמירת הגדרות:\n" + res.error.message); return; }
       alert("ההגדרות נשמרו!");
       loadAllData();
     });
