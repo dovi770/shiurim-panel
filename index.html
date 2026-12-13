@@ -31,7 +31,6 @@
 
   <!-- מערכת ראשית -->
   <div id="appView" class="hidden max-w-6xl mx-auto p-4 md:p-6">
-    <!-- כותרת עליונה -->
     <header class="flex flex-wrap items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
       <div>
         <h1 class="text-xl font-bold text-slate-900">ניהול שיעורים לימות המשיח</h1>
@@ -46,7 +45,6 @@
       </div>
     </header>
 
-    <!-- פס התקדמות חי בזמן ריצה -->
     <div id="liveProgressBox" class="hidden mb-6 bg-blue-50 border border-blue-200 rounded-2xl p-4">
       <div class="flex justify-between items-center text-sm font-medium text-blue-900 mb-2">
         <span id="liveProgressMsg">מסנכרן...</span>
@@ -57,7 +55,6 @@
       </div>
     </div>
 
-    <!-- כרטיסי סיכום -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
       <div class="bg-white p-4 rounded-xl border border-slate-200">
         <div class="text-xs text-slate-500">שלוחות פעילות</div>
@@ -82,7 +79,8 @@
       <button onclick="switchTab('sources')" id="tabBtn-sources" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white">שלוחות ומקורות</button>
       <button onclick="switchTab('reports')" id="tabBtn-reports" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">דוח שיעורים שעלו</button>
       <button onclick="switchTab('runs')" id="tabBtn-runs" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">יומן ריצות</button>
-      <button onclick="switchTab('settings')" id="tabBtn-settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">הגדרות הפעלה</button>
+      <button onclick="switchTab('botcfg')" id="tabBtn-botcfg" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">הגדרות הבוט</button>
+      <button onclick="switchTab('settings')" id="tabBtn-settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">קבצי מערכת ו-GitHub</button>
     </div>
 
     <!-- טאב 1: שלוחות -->
@@ -157,29 +155,150 @@
       </div>
     </section>
 
-    <!-- טאב 4: הגדרות GitHub -->
-    <section id="tab-settings" class="tab-panel hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-6 max-w-xl">
-      <h2 class="text-lg font-bold mb-2">חיבור לכפתור "סנכרן עכשיו"</h2>
-      <p class="text-xs text-slate-500 mb-4">הזן פעם אחת כדי להפעיל את ה-GitHub Actions ישירות מהאתר (נשמר מוצפן תחת המשתמש שלך ב-Supabase).</p>
-      <form id="settingsForm" class="space-y-3">
-        <div>
-          <label class="block text-sm font-medium mb-1">שם משתמש ב-GitHub (Owner)</label>
-          <input id="setOwner" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="למשל: yossi123" />
+    <!-- טאב 4: הגדרות הבוט (ללא קוד) -->
+    <section id="tab-botcfg" class="tab-panel hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-6">
+      <h2 class="text-lg font-bold mb-1">הגדרות הבוט</h2>
+      <p class="text-xs text-slate-500 mb-5">כל שינוי כאן נכנס לתוקף מיד בסנכרון הבא בלי לגעת בקוד ב-GitHub.</p>
+
+      <form id="botCfgForm" class="space-y-6 max-w-3xl">
+        <div class="grid md:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-xl border">
+          <div>
+            <label class="block text-sm font-medium mb-1">מצב סנכרון אוטומטי</label>
+            <select id="cfgEnabled" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="true">פעיל (רץ אוטומטית)</option>
+              <option value="false">מושהה (רק בלחיצה ידנית)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">תדירות בדיקת קבצים חדשים</label>
+            <select id="cfgInterval" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="1">כל שעה</option>
+              <option value="3">כל 3 שעות</option>
+              <option value="6">כל 6 שעות</option>
+              <option value="12">כל 12 שעות</option>
+              <option value="24">פעם ביום</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">שיטת המרת והעלאת שמע</label>
+            <select id="cfgUploadMode" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="auto_wav_first">מומלץ: WAV ישיר (ללא קובצי ~), ומעל 52 דקות MP3</option>
+              <option value="always_wav">תמיד WAV ישיר (מגבלה ~52 דקות)</option>
+              <option value="always_mp3">תמיד MP3 דחוס (המרה אצל ימות)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">איכות MP3 (בקבצים ארוכים)</label>
+            <select id="cfgBitrate" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="48k">48k (מומלץ - תומך עד כשעתיים)</option>
+              <option value="64k">64k (איכות גבוהה יותר)</option>
+              <option value="96k">96k (קבצים קצרים יותר)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">עומק תתי-תיקיות מרבי בדרייב</label>
+            <select id="cfgMaxDepth" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="1">רמה 1</option>
+              <option value="2">2 רמות (ברירת מחדל)</option>
+              <option value="3">3 רמות</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">שם הריפוזיטורי (Repo)</label>
-          <input id="setRepo" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="למשל: bot-shiurim" />
+
+        <div class="space-y-3 p-4 bg-slate-50 rounded-xl border">
+          <h3 class="font-semibold text-sm text-slate-800">הגדרות הקראה (TTS) וקובץ ext.ini</h3>
+          <div>
+            <label class="block text-xs font-medium mb-1">נוסח לכל שיעור (משתנים: {num} = מספר, {name} = שם השיעור)</label>
+            <input id="cfgTtsFile" class="w-full border rounded-lg px-3 py-2 text-sm bg-white" placeholder="לחלק {num}: {name} הקישו {num}." />
+          </div>
+          <div class="grid md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">פתיח לתפריט ({folder} = שם התיקייה)</label>
+              <input id="cfgTtsMenuPrefix" class="w-full border rounded-lg px-3 py-2 text-sm bg-white" placeholder="שלום. בתפריט {folder}:" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">שורת תפריט ({name}, {num})</label>
+              <input id="cfgTtsMenuItem" class="w-full border rounded-lg px-3 py-2 text-sm bg-white" placeholder="להשמעת {name}, הקישו {num}." />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">שורות נוספות לקובץ ext.ini של שלוחות ההשמעה (אופציונלי, שורה בכל שורה)</label>
+            <textarea id="cfgExtExtra" rows="3" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-xs font-mono bg-white" placeholder="לדוגמה:&#10;say_length=yes&#10;sort=desc"></textarea>
+          </div>
         </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">ענף ראשי (Branch)</label>
-          <input id="setBranch" class="w-full border rounded-lg px-3 py-2 text-sm" value="main" />
+
+        <div class="space-y-3 p-4 bg-slate-50 rounded-xl border">
+          <h3 class="font-semibold text-sm text-slate-800">חיבור חלופי לקו ימות המשיח (אופציונלי)</h3>
+          <p class="text-xs text-slate-500">השאר ריק כדי להמשיך להשתמש בקו השמור ב-GitHub. מלא רק אם תרצה לעבור לקו אחר מכאן.</p>
+          <div class="grid md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">מספר קו</label>
+              <input id="cfgYemotUser" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-sm bg-white" placeholder="077..." />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">סיסמה</label>
+              <input id="cfgYemotPass" type="password" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">או מפתח API של ימות</label>
+              <input id="cfgYemotKey" type="password" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-sm bg-white" />
+            </div>
+          </div>
         </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">GitHub Personal Access Token (עם הרשאת Actions: Read & Write)</label>
-          <input id="setPat" type="password" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="github_pat_..." />
-        </div>
-        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-semibold">שמור הגדרות</button>
+
+        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg text-sm font-semibold">שמור את הגדרות הבוט</button>
       </form>
+    </section>
+
+    <!-- טאב 5: חיבור GitHub + עורך קבצים -->
+    <section id="tab-settings" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-6 max-w-xl">
+        <h2 class="text-lg font-bold mb-1">חיבור ל-GitHub</h2>
+        <p class="text-xs text-slate-500 mb-4">מאפשר להפעיל סנכרון ולערוך קבצים ישירות מהאתר. נדרש Token עם הרשאות <b>Actions: Read &amp; Write</b> ו-<b>Contents: Read &amp; Write</b> (ולעריכת התזמון גם <b>Workflows: Read &amp; Write</b>).</p>
+        <form id="settingsForm" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-medium mb-1">שם משתמש (Owner)</label>
+              <input id="setOwner" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="dovi770" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">מאגר הבוט (Repo)</label>
+              <input id="setRepo" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="bot-shiurim" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-medium mb-1">ענף (Branch)</label>
+              <input id="setBranch" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-sm" value="main" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">GitHub Token</label>
+              <input id="setPat" type="password" dir="ltr" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="github_pat_..." />
+            </div>
+          </div>
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-semibold">שמור חיבור</button>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <h2 class="text-lg font-bold">עורך קבצי המערכת (מול GitHub)</h2>
+            <p class="text-xs text-slate-500">צפה או ערוך ישירות את קבצי הבוט בלי להיכנס לאתר GitHub.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <select id="ghFileSelect" class="border rounded-lg px-3 py-2 text-sm font-mono" dir="ltr">
+              <option value="bot/sync.py">bot/sync.py</option>
+              <option value=".github/workflows/sync.yml">.github/workflows/sync.yml</option>
+              <option value="bot/requirements.txt">bot/requirements.txt</option>
+            </select>
+            <button type="button" onclick="loadGithubFile()" class="bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-lg text-sm font-medium">טען קובץ</button>
+            <button type="button" onclick="saveGithubFile()" id="ghSaveBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold hidden">שמור ל-GitHub</button>
+          </div>
+        </div>
+        <p id="ghFileStatus" class="text-xs text-slate-500 mb-2"></p>
+        <textarea id="ghFileEditor" rows="18" dir="ltr" class="w-full border rounded-xl p-3 font-mono text-xs bg-slate-900 text-slate-100" placeholder="בחר קובץ ולחץ 'טען קובץ'..."></textarea>
+      </div>
     </section>
   </div>
 
@@ -242,6 +361,7 @@
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let STATE = { sources: [], logs: [], runs: [], settings: {} };
     let pollTimer = null;
+    let CURRENT_GH_FILE = { path: "", sha: "" };
 
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -254,6 +374,17 @@
       if (!sec) return "-";
       const m = Math.floor(sec / 60), s = sec % 60;
       return `${m}:${String(s).padStart(2, "0")}`;
+    }
+    function b64ToUtf8(b64) {
+      const bin = atob(b64.replace(/\s/g, ""));
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+    function utf8ToB64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin);
     }
 
     async function init() {
@@ -312,9 +443,8 @@
         sb.from("sync_runs").select("*").order("started_at", { ascending: false }).limit(30),
         sb.from("app_settings").select("*"),
       ]);
-      if (srcRes.error) {
-        alert("שגיאה בטעינת הנתונים:\n" + srcRes.error.message);
-      }
+      if (srcRes.error) alert("שגיאה בטעינת הנתונים:\n" + srcRes.error.message);
+
       STATE.sources = srcRes.data || [];
       STATE.logs = logRes.data || [];
       STATE.runs = runRes.data || [];
@@ -436,10 +566,24 @@
     }
 
     function fillSettings() {
-      document.getElementById("setOwner").value = STATE.settings.github_owner || "";
-      document.getElementById("setRepo").value = STATE.settings.github_repo || "";
-      document.getElementById("setBranch").value = STATE.settings.github_branch || "main";
-      document.getElementById("setPat").value = STATE.settings.github_pat || "";
+      const s = STATE.settings;
+      document.getElementById("setOwner").value = s.github_owner || "";
+      document.getElementById("setRepo").value = s.github_repo || "";
+      document.getElementById("setBranch").value = s.github_branch || "main";
+      document.getElementById("setPat").value = s.github_pat || "";
+
+      document.getElementById("cfgEnabled").value = s.bot_enabled || "true";
+      document.getElementById("cfgInterval").value = s.sync_interval_hours || "1";
+      document.getElementById("cfgUploadMode").value = s.upload_mode || "auto_wav_first";
+      document.getElementById("cfgBitrate").value = s.mp3_bitrate || "48k";
+      document.getElementById("cfgMaxDepth").value = s.max_drive_depth || "2";
+      document.getElementById("cfgTtsFile").value = s.tts_file_template || "לחלק {num}: {name} הקישו {num}.";
+      document.getElementById("cfgTtsMenuPrefix").value = s.tts_menu_prefix || "שלום. בתפריט {folder}:";
+      document.getElementById("cfgTtsMenuItem").value = s.tts_menu_item_template || "להשמעת {name}, הקישו {num}.";
+      document.getElementById("cfgExtExtra").value = s.default_ext_ini_extra || "";
+      document.getElementById("cfgYemotUser").value = s.yemot_override_user || "";
+      document.getElementById("cfgYemotPass").value = s.yemot_override_pass || "";
+      document.getElementById("cfgYemotKey").value = s.yemot_override_api_key || "";
     }
 
     function openSourceModal(src = null) {
@@ -478,10 +622,7 @@
         ? await sb.from("sources").update(payload).eq("id", id)
         : await sb.from("sources").insert(payload);
 
-      if (res.error) {
-        alert("לא נשמר! סיבת השגיאה:\n" + res.error.message);
-        return;
-      }
+      if (res.error) { alert("לא נשמר:\n" + res.error.message); return; }
       closeSourceModal();
       loadAllData();
     });
@@ -500,6 +641,28 @@
       loadAllData();
     }
 
+    document.getElementById("botCfgForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rows = [
+        { key: "bot_enabled", value: document.getElementById("cfgEnabled").value },
+        { key: "sync_interval_hours", value: document.getElementById("cfgInterval").value },
+        { key: "upload_mode", value: document.getElementById("cfgUploadMode").value },
+        { key: "mp3_bitrate", value: document.getElementById("cfgBitrate").value },
+        { key: "max_drive_depth", value: document.getElementById("cfgMaxDepth").value },
+        { key: "tts_file_template", value: document.getElementById("cfgTtsFile").value.trim() },
+        { key: "tts_menu_prefix", value: document.getElementById("cfgTtsMenuPrefix").value.trim() },
+        { key: "tts_menu_item_template", value: document.getElementById("cfgTtsMenuItem").value.trim() },
+        { key: "default_ext_ini_extra", value: document.getElementById("cfgExtExtra").value },
+        { key: "yemot_override_user", value: document.getElementById("cfgYemotUser").value.trim() },
+        { key: "yemot_override_pass", value: document.getElementById("cfgYemotPass").value.trim() },
+        { key: "yemot_override_api_key", value: document.getElementById("cfgYemotKey").value.trim() },
+      ];
+      const res = await sb.from("app_settings").upsert(rows);
+      if (res.error) { alert("שגיאה בשמירה:\n" + res.error.message); return; }
+      alert("הגדרות הבוט נשמרו!");
+      loadAllData();
+    });
+
     document.getElementById("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const rows = [
@@ -509,15 +672,80 @@
         { key: "github_pat", value: document.getElementById("setPat").value.trim() },
       ];
       const res = await sb.from("app_settings").upsert(rows);
-      if (res.error) { alert("שגיאה בשמירת הגדרות:\n" + res.error.message); return; }
-      alert("ההגדרות נשמרו!");
+      if (res.error) { alert("שגיאה בשמירת חיבור:\n" + res.error.message); return; }
+      alert("פרטי החיבור ל-GitHub נשמרו!");
       loadAllData();
     });
+
+    async function loadGithubFile() {
+      const { github_owner, github_repo, github_branch, github_pat } = STATE.settings;
+      if (!github_owner || !github_repo || !github_pat) {
+        alert("מלא ושמור קודם את פרטי החיבור ל-GitHub למעלה.");
+        return;
+      }
+      const path = document.getElementById("ghFileSelect").value;
+      const statusEl = document.getElementById("ghFileStatus");
+      statusEl.textContent = "טוען מ-GitHub...";
+      const res = await fetch(
+        `https://api.github.com/repos/${github_owner}/${github_repo}/contents/${path}?ref=${github_branch || "main"}`,
+        {
+          headers: {
+            "Authorization": `Bearer ${github_pat}`,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+        }
+      );
+      if (!res.ok) {
+        statusEl.textContent = `שגיאה בטעינה (${res.status}). ודא שלטוקן יש הרשאת Contents: Read and write.`;
+        return;
+      }
+      const data = await res.json();
+      CURRENT_GH_FILE = { path, sha: data.sha };
+      document.getElementById("ghFileEditor").value = b64ToUtf8(data.content);
+      document.getElementById("ghSaveBtn").classList.remove("hidden");
+      statusEl.textContent = `נטען בהצלחה: ${path}`;
+    }
+
+    async function saveGithubFile() {
+      const { github_owner, github_repo, github_branch, github_pat } = STATE.settings;
+      if (!CURRENT_GH_FILE.path) return;
+      if (!confirm(`לשמור את השינויים בקובץ ${CURRENT_GH_FILE.path} ב-GitHub?`)) return;
+
+      const statusEl = document.getElementById("ghFileStatus");
+      statusEl.textContent = "שומר ל-GitHub...";
+      const content = document.getElementById("ghFileEditor").value;
+      const res = await fetch(
+        `https://api.github.com/repos/${github_owner}/${github_repo}/contents/${CURRENT_GH_FILE.path}`,
+        {
+          method: "PUT",
+          headers: {
+            "Authorization": `Bearer ${github_pat}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+          body: JSON.stringify({
+            message: `Update ${CURRENT_GH_FILE.path} from panel`,
+            content: utf8ToB64(content),
+            sha: CURRENT_GH_FILE.sha,
+            branch: github_branch || "main",
+          }),
+        }
+      );
+      if (!res.ok) {
+        statusEl.textContent = `שגיאה בשמירה (${res.status}). אם ערכת קובץ workflow, נדרשת גם הרשאת Workflows: Read & Write בטוקן.`;
+        return;
+      }
+      const data = await res.json();
+      CURRENT_GH_FILE.sha = data.content.sha;
+      statusEl.textContent = `נשמר בהצלחה ל-GitHub (${new Date().toLocaleTimeString("he-IL")})!`;
+    }
 
     async function triggerGithubSync(sourceId) {
       const { github_owner, github_repo, github_branch, github_pat } = STATE.settings;
       if (!github_owner || !github_repo || !github_pat) {
-        alert("יש להגדיר קודם את פרטי GitHub בלשונית 'הגדרות הפעלה'.");
+        alert("יש להגדיר קודם את פרטי GitHub בלשונית 'קבצי מערכת ו-GitHub'.");
         switchTab("settings");
         return;
       }
