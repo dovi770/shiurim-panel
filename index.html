@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ניהול בוט שיעורים - ימות המשיח</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- מסך התחברות -->
+  <div id="loginView" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white shadow-lg rounded-2xl p-8 w-full max-w-md border border-slate-200">
+      <h1 class="text-2xl font-bold text-slate-900 mb-2">בוט שיעורים - ניהול מערכת</h1>
+      <p class="text-sm text-slate-500 mb-6">התחבר עם חשבון המנהל שהגדרת ב-Supabase</p>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">אימייל</label>
+          <input id="loginEmail" type="email" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">סיסמה</label>
+          <input id="loginPassword" type="password" required class="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <p id="loginError" class="text-sm text-red-600 hidden"></p>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition">התחבר</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- מערכת ראשית -->
+  <div id="appView" class="hidden max-w-6xl mx-auto p-4 md:p-6">
+    <!-- כותרת עליונה -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">ניהול שיעורים לימות המשיח</h1>
+        <p id="lastSyncInfo" class="text-xs text-slate-500 mt-0.5">טוען נתונים...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="triggerGithubSync('')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm transition">
+          סנכרן הכל עכשיו
+        </button>
+        <button onclick="loadAllData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm">רענן</button>
+        <button onclick="logout()" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-2 rounded-lg text-sm">יציאה</button>
+      </div>
+    </header>
+
+    <!-- פס התקדמות חי בזמן ריצה -->
+    <div id="liveProgressBox" class="hidden mb-6 bg-blue-50 border border-blue-200 rounded-2xl p-4">
+      <div class="flex justify-between items-center text-sm font-medium text-blue-900 mb-2">
+        <span id="liveProgressMsg">מסנכרן...</span>
+        <span id="liveProgressPct">0%</span>
+      </div>
+      <div class="w-full bg-blue-200 rounded-full h-2.5 overflow-hidden">
+        <div id="liveProgressBar" class="bg-blue-600 h-2.5 transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- כרטיסי סיכום -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white p-4 rounded-xl border border-slate-200">
+        <div class="text-xs text-slate-500">שלוחות פעילות</div>
+        <div id="statSources" class="text-2xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200">
+        <div class="text-xs text-slate-500">שיעורים שעלו</div>
+        <div id="statUploaded" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200">
+        <div class="text-xs text-slate-500">תקלות העלאה</div>
+        <div id="statFailed" class="text-2xl font-bold text-red-600 mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200">
+        <div class="text-xs text-slate-500">סטטוס ריצה אחרונה</div>
+        <div id="statRunStatus" class="text-sm font-semibold mt-2">-</div>
+      </div>
+    </div>
+
+    <!-- לשוניות -->
+    <div class="flex gap-2 mb-4 border-b border-slate-200 pb-2 overflow-x-auto">
+      <button onclick="switchTab('sources')" id="tabBtn-sources" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white">שלוחות ומקורות</button>
+      <button onclick="switchTab('reports')" id="tabBtn-reports" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">דוח שיעורים שעלו</button>
+      <button onclick="switchTab('runs')" id="tabBtn-runs" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">יומן ריצות</button>
+      <button onclick="switchTab('settings')" id="tabBtn-settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border">הגדרות הפעלה</button>
+    </div>
+
+    <!-- טאב 1: שלוחות -->
+    <section id="tab-sources" class="tab-panel bg-white rounded-2xl border border-slate-200 p-4 md:p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-bold">חיבורי דרייב / אתרים לשלוחות</h2>
+        <button onclick="openSourceModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ הוסף שלוחה</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="p-3">שם</th>
+              <th class="p-3">שלוחה בימות</th>
+              <th class="p-3">הגדרות</th>
+              <th class="p-3">סטטוס אחרון</th>
+              <th class="p-3">פעולות</th>
+            </tr>
+          </thead>
+          <tbody id="sourcesTableBody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- טאב 2: דוח שיעורים -->
+    <section id="tab-reports" class="tab-panel hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-6">
+      <div class="flex flex-wrap gap-3 justify-between items-center mb-4">
+        <h2 class="text-lg font-bold">דוח מפורט של קבצים</h2>
+        <div class="flex flex-wrap gap-2">
+          <input id="reportSearch" oninput="renderReports()" placeholder="חיפוש לפי שם קובץ או שלוחה..." class="border rounded-lg px-3 py-1.5 text-sm w-56" />
+          <select id="reportStatusFilter" onchange="renderReports()" class="border rounded-lg px-3 py-1.5 text-sm">
+            <option value="all">כל הסטטוסים</option>
+            <option value="uploaded">הועלה בהצלחה</option>
+            <option value="failed">נכשל</option>
+          </select>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="p-3">שם השיעור</th>
+              <th class="p-3">מקור</th>
+              <th class="p-3">קובץ בימות</th>
+              <th class="p-3">משך</th>
+              <th class="p-3">סטטוס</th>
+              <th class="p-3">תאריך</th>
+              <th class="p-3">פעולה</th>
+            </tr>
+          </thead>
+          <tbody id="reportsTableBody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- טאב 3: יומן ריצות -->
+    <section id="tab-runs" class="tab-panel hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-6">
+      <h2 class="text-lg font-bold mb-4">היסטוריית ריצות בוט</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="p-3">התחלה</th>
+              <th class="p-3">סטטוס</th>
+              <th class="p-3">הושלמו / סה"כ</th>
+              <th class="p-3">שגיאות</th>
+              <th class="p-3">הודעה</th>
+            </tr>
+          </thead>
+          <tbody id="runsTableBody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- טאב 4: הגדרות GitHub -->
+    <section id="tab-settings" class="tab-panel hidden bg-white rounded-2xl border border-slate-200 p-4 md:p-6 max-w-xl">
+      <h2 class="text-lg font-bold mb-2">חיבור לכפתור "סנכרן עכשיו"</h2>
+      <p class="text-xs text-slate-500 mb-4">הזן פעם אחת כדי להפעיל את ה-GitHub Actions ישירות מהאתר (נשמר מוצפן תחת המשתמש שלך ב-Supabase).</p>
+      <form id="settingsForm" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium mb-1">שם משתמש ב-GitHub (Owner)</label>
+          <input id="setOwner" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="למשל: yossi123" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">שם הריפוזיטורי (Repo)</label>
+          <input id="setRepo" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="למשל: bot-shiurim" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">ענף ראשי (Branch)</label>
+          <input id="setBranch" class="w-full border rounded-lg px-3 py-2 text-sm" value="main" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">GitHub Personal Access Token (עם הרשאת Actions: Read & Write)</label>
+          <input id="setPat" type="password" class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="github_pat_..." />
+        </div>
+        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-semibold">שמור הגדרות</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- חלון הוספה/עריכת שלוחה -->
+  <div id="sourceModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-lg shadow-xl">
+      <h3 id="modalTitle" class="text-lg font-bold mb-4">שלוחה חדשה</h3>
+      <form id="sourceForm" class="space-y-3">
+        <input type="hidden" id="srcId" />
+        <div>
+          <label class="block text-sm font-medium mb-1">שם תיאורי</label>
+          <input id="srcName" required class="w-full border rounded-lg px-3 py-2 text-sm" placeholder="למשל: שיעורי הרב פלוני" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">קישור / מזהה תיקיית Drive או כתובת אתר (URL)</label>
+          <input id="srcValue" required class="w-full border rounded-lg px-3 py-2 text-sm" dir="ltr" placeholder="https://drive.google.com/drive/folders/... או https://chabad.info/..." />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-medium mb-1">מספר שלוחה בימות</label>
+            <input id="srcYemot" required class="w-full border rounded-lg px-3 py-2 text-sm" dir="ltr" placeholder="0/3" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">מצב ניגון</label>
+            <select id="srcPlayMode" class="w-full border rounded-lg px-3 py-2 text-sm">
+              <option value="auto">ניגון אוטומטי רצוף</option>
+              <option value="select">תפריט בחירת שיעור (start=select)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-medium mb-1">סדר קבצים</label>
+            <select id="srcSortOrder" class="w-full border rounded-lg px-3 py-2 text-sm">
+              <option value="asc">עולה (1, 2, 3...)</option>
+              <option value="desc">יורד (החדש קודם)</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-end gap-2 pb-1">
+            <label class="flex items-center gap-2 text-sm">
+              <input id="srcTts" type="checkbox" checked /> הקראת שמות ב-TTS
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input id="srcActive" type="checkbox" checked /> שלוחה פעילה
+            </label>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeSourceModal()" class="px-4 py-2 rounded-lg bg-slate-100 text-sm">ביטול</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold">שמור</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // החלף את שני הערכים האלה מתוך הגדרות הפרויקט ב-Supabase (Project Settings -> API)
+    const SUPABASE_URL = "https://lymozbyfmmmyrtovikdw.supabase.co/rest/v1/";
+    const SUPABASE_ANON_KEY = "sb_publishable_olvJkII6nyWEqdjFTsPvxQ_vFe99Xt3";
+
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let STATE = { sources: [], logs: [], runs: [], settings: {} };
+    let pollTimer = null;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+    function fmtDate(iso) {
+      if (!iso) return "-";
+      return new Date(iso).toLocaleString("he-IL");
+    }
+    function fmtDuration(sec) {
+      if (!sec) return "-";
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    async function init() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) showApp();
+      else showLogin();
+    }
+
+    function showLogin() {
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("appView").classList.add("hidden");
+    }
+
+    function showApp() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      loadAllData();
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("loginError");
+      errBox.classList.add("hidden");
+      const { error } = await sb.auth.signInWithPassword({
+        email: document.getElementById("loginEmail").value.trim(),
+        password: document.getElementById("loginPassword").value,
+      });
+      if (error) {
+        errBox.textContent = "פרטי התחברות שגויים";
+        errBox.classList.remove("hidden");
+      } else {
+        showApp();
+      }
+    });
+
+    async function logout() {
+      await sb.auth.signOut();
+      if (pollTimer) clearInterval(pollTimer);
+      showLogin();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-panel").forEach(el => el.classList.add("hidden"));
+      document.getElementById(`tab-${name}`).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach(el => {
+        el.className = "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border";
+      });
+      document.getElementById(`tabBtn-${name}`).className =
+        "tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white";
+    }
+
+    async function loadAllData() {
+      const [srcRes, logRes, runRes, setRes] = await Promise.all([
+        sb.from("sources").select("*").order("created_at", { ascending: true }),
+        sb.from("upload_logs").select("*").order("created_at", { ascending: false }).limit(500),
+        sb.from("sync_runs").select("*").order("started_at", { ascending: false }).limit(30),
+        sb.from("app_settings").select("*"),
+      ]);
+      STATE.sources = srcRes.data || [];
+      STATE.logs = logRes.data || [];
+      STATE.runs = runRes.data || [];
+      STATE.settings = Object.fromEntries((setRes.data || []).map(r => [r.key, r.value]));
+
+      renderDashboard();
+      renderSources();
+      renderReports();
+      renderRuns();
+      fillSettings();
+    }
+
+    function renderDashboard() {
+      document.getElementById("statSources").textContent = STATE.sources.filter(s => s.is_active).length;
+      document.getElementById("statUploaded").textContent = STATE.logs.filter(l => l.status === "uploaded").length;
+      document.getElementById("statFailed").textContent = STATE.logs.filter(l => l.status === "failed").length;
+
+      const latest = STATE.runs[0];
+      const liveBox = document.getElementById("liveProgressBox");
+      if (latest) {
+        const statusMap = { running: "רץ כעת...", completed: "הושלם", failed: "נכשל" };
+        document.getElementById("statRunStatus").textContent = statusMap[latest.status] || latest.status;
+        document.getElementById("lastSyncInfo").textContent = `ריצה אחרונה: ${fmtDate(latest.started_at)}`;
+
+        if (latest.status === "running") {
+          liveBox.classList.remove("hidden");
+          const pct = latest.total_files > 0
+            ? Math.min(Math.round((latest.completed_files / latest.total_files) * 100), 100)
+            : 0;
+          document.getElementById("liveProgressMsg").textContent = latest.current_message || "מעבד...";
+          document.getElementById("liveProgressPct").textContent = `${pct}% (${latest.completed_files}/${latest.total_files})`;
+          document.getElementById("liveProgressBar").style.width = `${pct}%`;
+          if (!pollTimer) pollTimer = setInterval(loadAllData, 3500);
+        } else {
+          liveBox.classList.add("hidden");
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        }
+      }
+    }
+
+    function renderSources() {
+      const tb = document.getElementById("sourcesTableBody");
+      if (!STATE.sources.length) {
+        tb.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400">עדיין לא הוגדרו שלוחות. לחץ על "+ הוסף שלוחה".</td></tr>`;
+        return;
+      }
+      tb.innerHTML = STATE.sources.map(s => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-semibold">
+            ${esc(s.name)}
+            ${s.is_active ? "" : `<span class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded mr-1">מושהה</span>`}
+          </td>
+          <td class="p-3 font-mono text-xs" dir="ltr">${esc(s.yemot_path)}</td>
+          <td class="p-3 text-xs text-slate-600">
+            ${s.play_mode === "select" ? "תפריט בחירה" : "ניגון רצוף"} ·
+            ${s.enable_tts ? "TTS פעיל" : "ללא TTS"}
+          </td>
+          <td class="p-3 text-xs">
+            <div>${esc(s.last_status || "-")}</div>
+            <div class="text-slate-400">${fmtDate(s.last_synced_at)}</div>
+          </td>
+          <td class="p-3">
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="triggerGithubSync('${s.id}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded text-xs font-medium">סנכרן</button>
+              <button onclick="editSource('${s.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded text-xs">ערוך</button>
+              <button onclick="deleteSource('${s.id}')" class="px-2.5 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded text-xs">מחק</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderReports() {
+      const q = document.getElementById("reportSearch").value.trim().toLowerCase();
+      const st = document.getElementById("reportStatusFilter").value;
+      const filtered = STATE.logs.filter(l => {
+        if (st !== "all" && l.status !== st) return false;
+        if (q && !(l.file_name || "").toLowerCase().includes(q) && !(l.yemot_path || "").toLowerCase().includes(q) && !(l.source_name || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tb = document.getElementById("reportsTableBody");
+      if (!filtered.length) {
+        tb.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">לא נמצאו רשומות.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = filtered.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-medium">${esc(l.file_name)}</td>
+          <td class="p-3 text-xs text-slate-600">${esc(l.source_name || "-")}</td>
+          <td class="p-3 font-mono text-xs" dir="ltr">${esc(l.yemot_file || l.yemot_path)}</td>
+          <td class="p-3 text-xs">${fmtDuration(l.duration_sec)}</td>
+          <td class="p-3 text-xs">
+            ${l.status === "uploaded"
+              ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">הועלה</span>`
+              : `<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded-full" title="${esc(l.error_message)}">נכשל</span>`}
+          </td>
+          <td class="p-3 text-xs text-slate-500">${fmtDate(l.created_at)}</td>
+          <td class="p-3">
+            <button onclick="deleteLogForRetry('${l.id}')" class="text-xs text-blue-600 hover:underline">אפשר העלאה חוזרת</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderRuns() {
+      const tb = document.getElementById("runsTableBody");
+      tb.innerHTML = STATE.runs.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 text-xs">${fmtDate(r.started_at)}</td>
+          <td class="p-3 text-xs font-semibold">${esc(r.status)}</td>
+          <td class="p-3 text-xs">${r.completed_files} / ${r.total_files}</td>
+          <td class="p-3 text-xs ${r.failed_files > 0 ? "text-red-600 font-bold" : ""}">${r.failed_files}</td>
+          <td class="p-3 text-xs text-slate-600">${esc(r.current_message || "-")}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="p-6 text-center text-slate-400">אין ריצות עדיין.</td></tr>`;
+    }
+
+    function fillSettings() {
+      document.getElementById("setOwner").value = STATE.settings.github_owner || "";
+      document.getElementById("setRepo").value = STATE.settings.github_repo || "";
+      document.getElementById("setBranch").value = STATE.settings.github_branch || "main";
+      document.getElementById("setPat").value = STATE.settings.github_pat || "";
+    }
+
+    // --- ניהול מודל שלוחה ---
+    function openSourceModal(src = null) {
+      document.getElementById("modalTitle").textContent = src ? "עריכת שלוחה" : "הוספת שלוחה חדשה";
+      document.getElementById("srcId").value = src ? src.id : "";
+      document.getElementById("srcName").value = src ? src.name : "";
+      document.getElementById("srcValue").value = src ? src.source_value : "";
+      document.getElementById("srcYemot").value = src ? src.yemot_path : "";
+      document.getElementById("srcPlayMode").value = src ? src.play_mode : "auto";
+      document.getElementById("srcSortOrder").value = src ? src.sort_order : "asc";
+      document.getElementById("srcTts").checked = src ? src.enable_tts : true;
+      document.getElementById("srcActive").checked = src ? src.is_active : true;
+      document.getElementById("sourceModal").classList.remove("hidden");
+    }
+    function closeSourceModal() {
+      document.getElementById("sourceModal").classList.add("hidden");
+    }
+    function editSource(id) {
+      const s = STATE.sources.find(x => x.id === id);
+      if (s) openSourceModal(s);
+    }
+
+    document.getElementById("sourceForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("srcId").value;
+      const payload = {
+        name: document.getElementById("srcName").value.trim(),
+        source_value: document.getElementById("srcValue").value.trim(),
+        yemot_path: document.getElementById("srcYemot").value.trim().replace(/^\/+|\/+$/g, ""),
+        play_mode: document.getElementById("srcPlayMode").value,
+        sort_order: document.getElementById("srcSortOrder").value,
+        enable_tts: document.getElementById("srcTts").checked,
+        is_active: document.getElementById("srcActive").checked,
+      };
+      if (id) await sb.from("sources").update(payload).eq("id", id);
+      else await sb.from("sources").insert(payload);
+      closeSourceModal();
+      loadAllData();
+    });
+
+    async function deleteSource(id) {
+      if (!confirm("למחוק את השלוחה מהבוט?")) return;
+      await sb.from("sources").delete().eq("id", id);
+      loadAllData();
+    }
+
+    async function deleteLogForRetry(id) {
+      if (!confirm("למחוק שורה זו מהדוח כדי שהבוט יעלה את הקובץ מחדש בסנכרון הבא?")) return;
+      await sb.from("upload_logs").delete().eq("id", id);
+      loadAllData();
+    }
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rows = [
+        { key: "github_owner", value: document.getElementById("setOwner").value.trim() },
+        { key: "github_repo", value: document.getElementById("setRepo").value.trim() },
+        { key: "github_branch", value: document.getElementById("setBranch").value.trim() || "main" },
+        { key: "github_pat", value: document.getElementById("setPat").value.trim() },
+      ];
+      await sb.from("app_settings").upsert(rows);
+      alert("ההגדרות נשמרו!");
+      loadAllData();
+    });
+
+    async function triggerGithubSync(sourceId) {
+      const { github_owner, github_repo, github_branch, github_pat } = STATE.settings;
+      if (!github_owner || !github_repo || !github_pat) {
+        alert("יש להגדיר קודם את פרטי GitHub בלשונית 'הגדרות הפעלה'.");
+        switchTab("settings");
+        return;
+      }
+      const res = await fetch(
+        `https://api.github.com/repos/${github_owner}/${github_repo}/actions/workflows/sync.yml/dispatches`,
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${github_pat}`,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+          body: JSON.stringify({
+            ref: github_branch || "main",
+            inputs: sourceId ? { source_id: sourceId } : {},
+          }),
+        }
+      );
+      if (!res.ok) {
+        alert("שגיאה בהפעלת GitHub Actions (" + res.status + "). בדוק את הטוקן ושם הריפוזיטורי.");
+        return;
+      }
+      alert("פקודת הסנכרון נשלחה ל-GitHub! ההתקדמות תופיע כאן בעוד כ-10–15 שניות.");
+      setTimeout(loadAllData, 8000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
